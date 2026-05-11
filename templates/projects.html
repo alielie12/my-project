@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}我的项目 - 小红书文案生成器{% endblock %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h4 class="mb-0"><i class="bi bi-folder2-open"></i> 我的项目</h4>
+        <small class="text-muted">共 {{ drafts|length }} 个保存的文案</small>
+    </div>
+    <a href="/" class="btn generate-btn">
+        <i class="bi bi-plus-circle"></i> 新建文案
+    </a>
+</div>
+
+{% if drafts %}
+<div class="row g-3">
+    {% for d in drafts %}
+    <div class="col-md-6" id="project-{{ d.id }}">
+        <div class="card shadow-sm h-100">
+            <div class="card-body d-flex flex-column">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h6 class="fw-bold mb-0 text-truncate me-2">{{ d.query }}</h6>
+                    <span class="badge bg-secondary text-nowrap">{{ d.style }}</span>
+                </div>
+                <p class="text-muted small flex-grow-1 mb-2" style="white-space: pre-line; max-height: 4.5em; overflow: hidden;">
+                    {{ d.preview }}
+                </p>
+                <div class="d-flex justify-content-between align-items-center">
+                    <small class="text-muted">
+                        <i class="bi bi-clock"></i> {{ d.updated_at }}
+                    </small>
+                    <div class="d-flex gap-1">
+                        <a href="/review/{{ d.id }}" class="btn btn-outline-primary btn-sm" title="编辑">
+                            <i class="bi bi-pencil"></i>
+                        </a>
+                        <button class="btn btn-outline-danger btn-sm" onclick="deleteProject('{{ d.id }}')" title="删除">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state" style="padding: 4rem 2rem;">
+    <i class="bi bi-journal-x" style="font-size: 3rem;"></i>
+    <p class="mt-2 mb-0">还没有保存的项目</p>
+    <a href="/" class="btn generate-btn mt-3">去生成第一篇文案</a>
+</div>
+{% endif %}
+
+{% endblock %}
+{% block scripts %}
+<script>
+async function deleteProject(id) {
+    if (!confirm('确定删除这个项目？此操作不可撤销。')) return;
+    await fetch('/draft/' + id + '/delete', { method: 'POST' });
+    const el = document.getElementById('project-' + id);
+    if (el) {
+        el.style.transition = 'opacity 0.3s';
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+    }
+}
+</script>
+{% endblock %}

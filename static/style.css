@@ -1,0 +1,115 @@
+body {
+    background: #f8f9fa;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.navbar {
+    box-shadow: 0 2px 8px rgba(238, 90, 36, 0.15);
+}
+
+.card {
+    border: none;
+    border-radius: 12px;
+    transition: box-shadow 0.2s;
+}
+
+.card:hover {
+    box-shadow: 0 4px 20px rgba(0,0,0,0.08) !important;
+}
+
+.kb-item {
+    border-left: 3px solid #ee5a24;
+    padding: 0.75rem 1rem;
+    margin-bottom: 0.5rem;
+    background: #fff;
+    border-radius: 0 8px 8px 0;
+    transition: background 0.15s;
+}
+
+.kb-item:hover {
+    background: #fff5f2;
+}
+
+.kb-item .badge {
+    font-size: 0.7rem;
+}
+
+.generate-btn {
+    background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+    border: none;
+    color: white;
+    font-weight: 600;
+    padding: 0.6rem 2rem;
+    border-radius: 24px;
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.generate-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(238, 90, 36, 0.35);
+    color: white;
+}
+
+.generate-btn:disabled {
+    background: #ccc;
+    transform: none;
+    box-shadow: none;
+}
+
+#editor {
+    border: 2px solid #e9ecef;
+    border-radius: 8px;
+    resize: vertical;
+    font-family: inherit;
+}
+
+#editor:focus {
+    border-color: #ee5a24;
+    box-shadow: 0 0 0 0.2rem rgba(238, 90, 36, 0.15);
+}
+
+.draft-preview {
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.draft-preview:hover {
+    background: #f0f0f0;
+}
+
+.section-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid #ee5a24;
+    display: inline-block;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 2rem;
+    color: #aaa;
+}
+
+.empty-state i {
+    font-size: 2.5rem;
+    margin-bottom: 0.5rem;
+    display: block;
+}
+
+.spinner-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(255,255,255,0.8);
+    z-index: 9999;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+}
+
+.spinner-overlay.active {
+    display: flex;
+}

@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% block title %}小红书文案生成器 - 首页{% endblock %}
+{% block content %}
+
+<!-- Spinner overlay -->
+<div id="spinner" class="spinner-overlay">
+    <div class="spinner-border text-danger mb-2" role="status"></div>
+    <span class="text-muted">AI 正在生成文案...</span>
+</div>
+
+<div class="row g-4">
+    <!-- Left Column: Knowledge Base -->
+    <div class="col-lg-5">
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <span class="section-title"><i class="bi bi-journal-bookmark"></i> 知识库管理</span>
+
+                <!-- Upload files -->
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">上传文件 (txt / md / pdf)</label>
+                    <input type="file" id="fileInput" class="form-control" multiple accept=".txt,.md,.pdf">
+                    <button class="btn btn-outline-secondary btn-sm mt-2" onclick="uploadFiles()">
+                        <i class="bi bi-cloud-upload"></i> 上传
+                    </button>
+                </div>
+
+                <!-- Paste text -->
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">或直接粘贴文字</label>
+                    <input type="text" class="form-control form-control-sm mb-1" id="pasteTitle" placeholder="内容标题（可选）">
+                    <textarea class="form-control form-control-sm" id="pasteText" rows="3" placeholder="在此粘贴知识库内容..."></textarea>
+                    <button class="btn btn-outline-secondary btn-sm mt-2" onclick="pasteText()">
+                        <i class="bi bi-plus-circle"></i> 添加到知识库
+                    </button>
+                </div>
+
+                <div id="kbMsg"></div>
+            </div>
+        </div>
+
+        <!-- Knowledge Base List -->
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="section-title mb-0"><i class="bi bi-list-ul"></i> 已上传知识</span>
+                    <span class="badge bg-secondary">{{ entries|length }} 条</span>
+                </div>
+                <div id="kbList">
+                    {% if entries %}
+                        {% for e in entries %}
+                        <div class="kb-item d-flex justify-content-between align-items-start" id="kb-{{ e.id }}">
+                            <div class="flex-grow-1 me-2" style="min-width: 0;">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="text-truncate fw-semibold small">{{ e.name }}</span>
+                                    <span class="badge bg-{% if e.type == 'file' %}info{% else %}warning text-dark{% endif %}">{{ e.type }}</span>
+                                </div>
+                                <small class="text-muted">{{ e.size }} 字 · {{ e.created_at }}</small>
+                            </div>
+                            <button class="btn btn-sm text-danger" onclick="deleteEntry('{{ e.id }}')" title="删除">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="empty-state">
+                            <i class="bi bi-inbox"></i>
+                            <p class="mb-0">知识库为空，上传文件或粘贴文字开始</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Generate Form + Drafts -->
+    <div class="col-lg-7">
+        <!-- Generate Form -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <span class="section-title"><i class="bi bi-magic"></i> 生成文案</span>
+                {% set any_configured = providers.values() | selectattr('key_ok') | list %}
+                {% if not any_configured %}
+                <div class="alert alert-warning alert-sm">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    未配置任何 API Key，请在项目目录下创建 <code>.env</code> 文件，写入 <code>DASHSCOPE_API_KEY=你的key</code> 或 <code>DEEPSEEK_API_KEY=你的key</code>
+                </div>
+                {% endif %}
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">文案主题 *</label>
+                    <input type="text" class="form-control" id="query" placeholder="例如：冬季护肤心得、健身入门指南...">
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small">AI 模型</label>
+                        <select class="form-select" id="provider">
+                            {% for pid, pinfo in providers.items() %}
+                            <option value="{{ pid }}" {% if pid == default_provider %}selected{% endif %} {% if not pinfo.key_ok %}disabled{% endif %}>
+                                {{ pinfo.name }}{% if not pinfo.key_ok %} (未配置){% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small">文案风格</label>
+                        <select class="form-select" id="style">
+                            <option value="tutorial">教程/干货型 - 分步骤讲解</option>
+                            <option value="recommend">种草/推荐型 - 真实体验</option>
+                            <option value="vlog">Vlog/生活型 - 轻松日常</option>
+                            <option value="list">清单/合集型 - 清晰罗列</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small">目标字数</label>
+                        <select class="form-select" id="word_count">
+                            <option value="200">~200字 (短文案)</option>
+                            <option value="300" selected>~300字 (标准)</option>
+                            <option value="500">~500字 (详细)</option>
+                            <option value="800">~800字 (长文)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">额外要求 (可选)</label>
+                    <input type="text" class="form-control" id="custom" placeholder="例如：多用问句开头、重点突出成分表...">
+                </div>
+
+                <button class="btn generate-btn" onclick="doGenerate()" {% if not any_configured %}disabled{% endif %}>
+                    <i class="bi bi-stars"></i> 开始生成
+                </button>
+                <div id="genMsg" class="mt-2"></div>
+            </div>
+        </div>
+
+        <!-- Drafts List -->
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="section-title mb-0"><i class="bi bi-clock-history"></i> 最近生成</span>
+                    <a href="/projects" class="text-decoration-none small" style="color: #ee5a24;">查看全部 <i class="bi bi-arrow-right"></i></a>
+                </div>
+                <div id="draftList">
+                    {% if drafts %}
+                        {% for d in drafts[:5] %}
+                        <div class="draft-preview p-2 rounded mb-1 d-flex justify-content-between align-items-center" id="draft-{{ d.id }}">
+                            <a href="/review/{{ d.id }}" class="text-decoration-none text-dark flex-grow-1" style="min-width: 0;">
+                                <div class="fw-semibold small text-truncate">{{ d.query }}</div>
+                                <small class="text-muted">
+                                    {{ d.style }} · {{ d.updated_at }}
+                                </small>
+                            </a>
+                            <button class="btn btn-sm text-danger ms-2" onclick="deleteDraft('{{ d.id }}')">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="empty-state">
+                            <i class="bi bi-file-earmark-text"></i>
+                            <p class="mb-0">暂无草稿</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+function showSpinner() { document.getElementById('spinner').classList.add('active'); }
+function hideSpinner() { document.getElementById('spinner').classList.remove('active'); }
+
+async function uploadFiles() {
+    const input = document.getElementById('fileInput');
+    const files = input.files;
+    if (!files.length) return;
+    const formData = new FormData();
+    for (let f of files) formData.append('files', f);
+    const resp = await fetch('/kb/upload', { method: 'POST', body: formData });
+    const data = await resp.json();
+    if (data.uploaded?.length) location.reload();
+    if (data.errors?.length) showMsg('kbMsg', 'danger', data.errors.join(', '));
+}
+
+async function pasteText() {
+    const title = document.getElementById('pasteTitle').value.trim();
+    const text = document.getElementById('pasteText').value.trim();
+    if (!text) return showMsg('kbMsg', 'danger', '请输入内容');
+    const resp = await fetch('/kb/paste', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({title, text})
+    });
+    if (resp.ok) location.reload();
+    else {
+        const data = await resp.json();
+        showMsg('kbMsg', 'danger', data.error || '添加失败');
+    }
+}
+
+async function deleteEntry(id) {
+    if (!confirm('确定删除这条知识？')) return;
+    await fetch('/kb/delete/' + id, { method: 'POST' });
+    const el = document.getElementById('kb-' + id);
+    if (el) el.remove();
+}
+
+async function doGenerate() {
+    const query = document.getElementById('query').value.trim();
+    if (!query) return showMsg('genMsg', 'danger', '请输入文案主题');
+    showSpinner();
+    const body = {
+        query,
+        provider: document.getElementById('provider').value,
+        style: document.getElementById('style').value,
+        word_count: parseInt(document.getElementById('word_count').value),
+        custom_requirements: document.getElementById('custom').value.trim()
+    };
+    try {
+        const resp = await fetch('/generate', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(body)
+        });
+        const data = await resp.json();
+        hideSpinner();
+        if (data.error) {
+            showMsg('genMsg', 'danger', data.error);
+        } else {
+            window.location.href = '/review/' + data.id;
+        }
+    } catch (e) {
+        hideSpinner();
+        showMsg('genMsg', 'danger', '网络错误: ' + e.message);
+    }
+}
+
+async function deleteDraft(id) {
+    if (!confirm('确定删除这个草稿？')) return;
+    await fetch('/draft/' + id + '/delete', { method: 'POST' });
+    const el = document.getElementById('draft-' + id);
+    if (el) el.remove();
+}
+
+function showMsg(id, type, text) {
+    document.getElementById(id).innerHTML = '<div class="alert alert-' + type + ' py-1 px-2 small mb-0">' + text + '</div>';
+    setTimeout(() => document.getElementById(id).innerHTML = '', 3000);
+}
+</script>
+{% endblock %}
